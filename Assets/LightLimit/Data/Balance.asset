@@ -1,0 +1,117 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a7a226e1e9c85548ba19a3eb02b805e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LightLimit.Core::LightLimit.BalanceConfig
+  revision: long-cycle-v1
+  forms:
+  - id: dust
+    nameKey: form.dust
+    descriptionKey: lore.dust
+    earnedRequired: 0
+    price: 0
+    multiplier: 1
+  - id: core
+    nameKey: form.core
+    descriptionKey: lore.core
+    earnedRequired: 1800
+    price: 600
+    multiplier: 2
+  - id: ring
+    nameKey: form.ring
+    descriptionKey: lore.ring
+    earnedRequired: 42000
+    price: 12000
+    multiplier: 4
+  - id: binary
+    nameKey: form.binary
+    descriptionKey: lore.binary
+    earnedRequired: 1700000
+    price: 440000
+    multiplier: 8
+  - id: pulsar
+    nameKey: form.pulsar
+    descriptionKey: lore.pulsar
+    earnedRequired: 65000000
+    price: 19000000
+    multiplier: 16
+  generators:
+  - id: collector
+    nameKey: generator.collector
+    unlockForm: 0
+    firstPrice: 12
+    rate: 0.6
+  - id: drone
+    nameKey: generator.drone
+    unlockForm: 1
+    firstPrice: 180
+    rate: 6
+  - id: node
+    nameKey: generator.node
+    unlockForm: 2
+    firstPrice: 2400
+    rate: 52
+  - id: mirror
+    nameKey: generator.mirror
+    unlockForm: 3
+    firstPrice: 32000
+    rate: 440
+  - id: relay
+    nameKey: generator.relay
+    unlockForm: 4
+    firstPrice: 520000
+    rate: 3600
+  projects:
+  - id: archive
+    nameKey: project.archive
+    price: 350
+    seconds: 45
+    tapMultiplier: 1.4
+    passiveMultiplier: 1
+  - id: network
+    nameKey: project.network
+    price: 650
+    seconds: 60
+    tapMultiplier: 1
+    passiveMultiplier: 1.2
+  generatorCap: 100
+  amplifierCap: 50
+  generatorGrowth: 1.18
+  amplifierPrice: 28
+  amplifierGrowth: 1.6
+  baseTap: 1
+  amplifierTap: 1
+  milestoneBonus: 1.5
+  milestoneOne: 10
+  milestoneTwo: 25
+  nearDroneBonus: 1.3
+  outerTapBonus: 1.35
+  channelTap:
+  - 1.7
+  - 1.15
+  - 0.85
+  channelPassive:
+  - 0.85
+  - 1.15
+  - 1.35
+  chargePerTap: 8
+  chargePerSecond: 1
+  chargeMax: 100
+  dischargeSeconds: 12
+  imprintRequired: 40000000000
+  imprintBonus: 0.2
+  memorySteps: 010000000200000004000000070000000b000000100000001800000024000000
+  offlineHours: 8
+  offlineEfficiency: 0.65
+  autosaveSeconds: 15
+  maxPulsesPerSecond: 8
+  holdPulsesPerSecond: 4

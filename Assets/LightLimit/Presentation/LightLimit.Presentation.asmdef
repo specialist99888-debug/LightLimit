@@ -1,0 +1,1 @@
+{"name":"LightLimit.Presentation","rootNamespace":"LightLimit","references":["LightLimit.Core","Unity.TextMeshPro","Unity.ugui","Unity.InputSystem"]}

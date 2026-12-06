@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b96bb1a1a2211d44b33e5a79efddd1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LightLimit.Presentation::LightLimit.VisualConfig
+  stars: 110
+  dustParticles: 270
+  reducedParticles: 90
+  evolutionSeconds: 2
+  waveSeconds: 0.8
+  numberSeconds: 0.9
+  normalFrameRate: 60
+  reducedFrameRate: 30

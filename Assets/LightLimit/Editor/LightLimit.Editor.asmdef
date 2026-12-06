@@ -1,0 +1,1 @@
+{"name":"LightLimit.Editor","rootNamespace":"LightLimit.Editor","references":["LightLimit.Core","LightLimit.Presentation","Unity.TextMeshPro","Unity.ugui","Unity.InputSystem"],"includePlatforms":["Editor"]}
