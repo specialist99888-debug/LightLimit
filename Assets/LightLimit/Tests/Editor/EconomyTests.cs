@@ -42,7 +42,32 @@ namespace LightLimit.Tests
         {var store=new SaveStore(dir,b);Assert.That(store.Write(s),Is.True);Funds(123);Assert.That(store.Write(s),Is.True);File.WriteAllText(Path.Combine(dir,"universe-v1.json"),"broken");Assert.That(store.Load(out var backup),Is.EqualTo(LoadKind.BackupAvailable));Assert.That(backup.wallet,Is.Zero);}
         [Test] public void InvalidNumbersAndLevelsAreRejected()
         {s.wallet=double.NaN;Assert.That(StateValidation.Valid(s,b),Is.False);s.wallet=0;s.generators[0].level=-1;Assert.That(StateValidation.Valid(s,b),Is.False);s.generators[0].level=101;Assert.That(StateValidation.Valid(s,b),Is.False);}
+        [Test] public void BackupRecoveryPreservesOfflineMarkerUntilResume()
+        {
+            s.generators[0].level=1;s.snapshot=e.Snapshot(s);s.snapshot.passive=s.snapshot.afterProject=10;s.snapshot.balanceRevision="previous-balance";
+            var store=new SaveStore(dir,b);Assert.That(store.Write(s),Is.True);
+            Funds(12);Assert.That(store.Write(s),Is.True);File.WriteAllText(Path.Combine(dir,"universe-v1.json"),"broken");
+            var game=new GameSession(b,store);Assert.That(game.Load(100100),Is.EqualTo(LoadKind.BackupAvailable));
+            Assert.That(game.AcceptRecovery(100100),Is.True);Assert.That(game.State.lastUtc,Is.EqualTo(100000));
+            var offline=game.Resume(100100);Assert.That(offline.income,Is.EqualTo(100*10*.65).Within(1e-8));
+        }
+        [Test] public void PulseRateLimitRejectsBurstAndPreservesFractions()
+        {
+            var game=new GameSession(b,new SaveStore(dir,b));game.Load(100000);
+            Assert.That(game.Pulse(0),Is.True);Assert.That(game.Pulse(.124),Is.False);Assert.That(game.Pulse(.125),Is.True);
+            Assert.That(game.State.wallet,Is.EqualTo(2));game.State.generators[0].level=1;
+            game.Advance(.125,100000.125);Assert.That(game.State.earned,Is.EqualTo(2.075).Within(1e-8));
+        }
         [Test] public void FailedDiskTransactionDoesNotGrantPurchase()
         {Directory.CreateDirectory(dir);string blocker=Path.Combine(dir,"file");File.WriteAllText(blocker,"block");var game=new GameSession(b,new SaveStore(blocker,b));game.Load(100000);game.State.wallet=game.State.earned=100;Assert.That(game.Buy("collector",BuyMode.One,100001),Is.False);Assert.That(game.State.wallet,Is.EqualTo(100));Assert.That(game.State.Level("collector"),Is.Zero);}
+        [Test] public void FailedAutosaveSuspendsSimulationUntilExactSnapshotIsSaved()
+        {
+            Directory.CreateDirectory(dir);string blocker=Path.Combine(dir,"file");File.WriteAllText(blocker,"block");
+            var game=new GameSession(b,new SaveStore(blocker,b));game.Load(100000);game.State.generators[0].level=1;
+            game.Advance(1,100001);Assert.That(game.Save(100001),Is.False);Assert.That(game.Ready,Is.False);
+            game.Advance(20,100021);Assert.That(game.State.wallet,Is.EqualTo(.6).Within(1e-8));
+            File.Delete(blocker);Assert.That(game.RetrySave(100021),Is.True);Assert.That(game.Ready,Is.True);
+            var loaded=new GameSession(b,new SaveStore(blocker,b));loaded.Load(100021);Assert.That(loaded.State.wallet,Is.EqualTo(.6).Within(1e-8));
+        }
     }
 }

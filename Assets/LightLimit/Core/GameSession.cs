@@ -28,7 +28,14 @@ namespace LightLimit
             Ready = kind == LoadKind.Primary || kind == LoadKind.Fresh;
             return kind;
         }
-        public bool AcceptRecovery(long utc) { Ready = true; if (Save((long)State.lastUtc)) return true; Ready = false; return false; }
+        public bool AcceptRecovery(long utc)
+        {
+            // Restore the verified snapshot verbatim; Resume consumes its saved
+            // formula before creating a snapshot for the current balance revision.
+            var n = State.Copy();
+            if (!store.Write(n)) { Ready = false; Failed?.Invoke(store.LastError); return false; }
+            State = n; Ready = true; return true;
+        }
         public bool RetrySave(long utc)
         {
             if (pendingResume == null) return Ready ? Save(utc) : AcceptRecovery(utc);
@@ -39,7 +46,7 @@ namespace LightLimit
         {
             var n = GameState.Fresh(Balance, utc);
             if (!Persist(n, utc)) return false;
-            State = n; Ready = true; Changed?.Invoke(); return true;
+            State = n; pendingResume = null; Ready = true; Changed?.Invoke(); return true;
         }
         bool Persist(GameState n, long utc)
         {
@@ -51,8 +58,8 @@ namespace LightLimit
         {
             if (!Ready) return false;
             var n = State.Copy();
-            if (!Persist(n, utc)) return false;
-            State = n; return true;
+            if (!Persist(n, utc)) { pendingResume = n; Ready = false; return false; }
+            State = n; pendingResume = null; return true;
         }
         public bool Command(Func<GameState, bool> action, long utc)
         {

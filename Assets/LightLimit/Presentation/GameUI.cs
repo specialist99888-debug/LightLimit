@@ -45,12 +45,23 @@ namespace LightLimit
         static void Place(RectTransform r,float x,float y,float width,float height)
         {r.anchorMin=r.anchorMax=r.pivot=new Vector2(0,1);r.anchoredPosition=new Vector2(x,-y);r.sizeDelta=new Vector2(width,height);}
         UnityEngine.UI.Image Box(Transform parent,string name,float x,float y,float width,float height,Color color,bool hit=false)
-        {var r=Node(parent,name,x,y,width,height);var image=r.gameObject.AddComponent<UnityEngine.UI.Image>();image.color=color;image.raycastTarget=hit;return image;}
+        {var r=Node(parent,name,x,y,width,height);var image=r.gameObject.AddComponent<UnityEngine.UI.Image>();image.color=color;image.raycastTarget=hit;
+            if(height>=20 && color.a>.01f && name!="Background" && name!="Dim" && name!="Fill")ObservatoryArt.Surface(image);
+            return image;}
+        void Illustration(Transform parent,string name,int tile,float x,float y,float width,float height,float alpha=1,bool emblem=false)
+        {
+            var art=Node(parent,name,x,y,width,height).gameObject.AddComponent<RawImage>();
+            art.texture=emblem?ObservatoryArt.Instruments:ObservatoryArt.Sky;art.uvRect=ObservatoryArt.Tile(tile);
+            art.color=new Color(1,1,1,alpha);art.raycastTarget=false;
+        }
         TMP_Text Label(Transform p,string name,string value,float x,float y,float width,float height,float size,Color? color=null,TextAlignmentOptions alignment=TextAlignmentOptions.TopLeft)
         {
             var r=Node(p,name,x,y,width,height);var t=r.gameObject.AddComponent<TextMeshProUGUI>();t.font=root.font;t.text=value;t.fontSize=size;
             t.color=color??Palette.Ink;t.alignment=alignment;t.raycastTarget=false;t.textWrappingMode=TextWrappingModes.Normal;t.overflowMode=TextOverflowModes.Truncate;
-            t.margin=Vector4.zero;return t;
+            t.margin=Vector4.zero;
+            if(size>=17)t.fontStyle=FontStyles.Bold;
+            if(size<=11)t.characterSpacing=1.5f;
+            return t;
         }
         UnityEngine.UI.Button Button(Transform p,string name,string title,float x,float y,float width,float height,Action action,bool primary=false)
         {
@@ -71,29 +82,32 @@ namespace LightLimit
             screenW=Screen.width;screenH=Screen.height;safeRect=Screen.safeArea;
             float ratio=(float)screenW/Mathf.Max(1,screenH);
             canvas.GetComponent<CanvasScaler>().uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
-            canvas.GetComponent<CanvasScaler>().scaleFactor=ratio>1.18f?screenH/900f:screenW/(screenW>=700?600f:390f);
+            canvas.GetComponent<CanvasScaler>().scaleFactor=ratio>1.18f?screenH/820f:screenW/(ratio>.65f?600f:390f);
             safe=Node(canvas.transform,"SafeArea",0,0,0,0);safe.anchorMin=new Vector2(safeRect.xMin/screenW,safeRect.yMin/screenH);safe.anchorMax=new Vector2(safeRect.xMax/screenW,safeRect.yMax/screenH);safe.pivot=new Vector2(.5f,.5f);safe.offsetMin=safe.offsetMax=Vector2.zero;
             Canvas.ForceUpdateCanvases();w=safe.rect.width;h=safe.rect.height;wide=w/h>1.18f;panelWidth=wide?Mathf.Clamp(w*.38f,380,530):w;
             Box(safe,"Background",0,0,w,h,Palette.Void);
-            Label(safe,"Brand",T("title"),24,19,w-150,24,13,Palette.Accent).characterSpacing=3;
-            Button(safe,"Settings",T("settings"),w-122,10,98,44,ShowSettings);
-            Label(safe,"MatterLabel",T("matter"),24,59,w-48,20,10,Palette.Muted).characterSpacing=3;
-            wallet=Label(safe,"MatterValue","",22,78,w-48,58,43);
-            rate=Label(safe,"Income","",24,137,w-48,24,14,Palette.Accent);
-            cycle=Label(safe,"Cycle","",wide?w*.49f:24,wide?85:164,wide?w*.47f:w-48,23,11,Palette.Muted,wide?TextAlignmentOptions.TopRight:TextAlignmentOptions.TopLeft);
-            float top=wide?181:203;bodyH=h-top-135;body=Node(safe,"Main",0,top,w,bodyH);
+            Illustration(safe,"BrandSeal",0,15,7,43,43,1,true);
+            Label(safe,"Brand",T("title"),64,20,w-182,24,14,Palette.Accent).characterSpacing=5;
+            Button(safe,"Settings",T("settings"),w-116,8,100,44,ShowSettings);
+            Box(safe,"HeaderRule",18,wide?77:57,w-36,1,Palette.Line);
+            Label(safe,"MatterLabel",T("matter"),wide?260:23,wide?20:70,wide?108:w-46,20,11,Palette.Muted).characterSpacing=5;
+            wallet=Label(safe,"MatterValue","",wide?366:20,wide?12:86,wide?300:w-44,55,wide?32:42);
+            rate=Label(safe,"Income","",wide?260:23,wide?45:140,wide?400:w-46,24,14,Palette.Accent);
+            cycle=Label(safe,"Cycle","",wide?w*.49f:23,wide?27:167,wide?w*.38f:w-46,20,11,Palette.Muted,wide?TextAlignmentOptions.TopRight:TextAlignmentOptions.TopLeft);
+            float top=wide?90:199;bodyH=h-top-135;body=Node(safe,"Main",0,top,w,bodyH);
             cosmosW=wide?w-panelWidth-16:w;
             cosmos=Node(body,"Cosmos",0,0,cosmosW,bodyH);
-            var art=Node(cosmos,"LivingObject",8,32,cosmosW-16,bodyH-218);art.pivot=new Vector2(.5f,.5f);art.anchoredPosition=new Vector2(cosmosW*.5f,-(32+(bodyH-218)*.5f));
+            Box(cosmos,"ObservationField",12,0,cosmosW-24,bodyH-149,Palette.Hex("#202232"));
+            var art=Node(cosmos,"LivingObject",12,39,cosmosW-24,bodyH-224);art.pivot=new Vector2(.5f,.5f);art.anchoredPosition=new Vector2(cosmosW*.5f,-(39+(bodyH-224)*.5f));
             graphic=art.gameObject.AddComponent<CosmosGraphic>();graphic.session=root.Session;graphic.config=root.visuals;
             // Only the central object area accepts object pulses; controls never raycast through.
             float targetSize=Mathf.Min(cosmosW*.7f,(bodyH-218)*.8f);
             var target=Box(cosmos,"ObjectInput",(cosmosW-targetSize)*.5f,32+(bodyH-218-targetSize)*.5f,targetSize,targetSize,Palette.Alpha(Palette.Void,0),true);
             target.gameObject.AddComponent<PulseTarget>().root=root;
-            formName=Label(cosmos,"FormName","",24,2,cosmosW-48,33,23);
-            formation=Label(cosmos,"FormationStage","",24,40,cosmosW-48,36,13,Palette.Accent);
+            formName=Label(cosmos,"FormName","",24,10,cosmosW-48,36,26);
+            formation=Label(cosmos,"FormationStage","",25,45,cosmosW-50,36,13,Palette.Accent);
             formActionImage=null;
-            if(S.form>0)formActionImage=Button(cosmos,"FormActions",T("mechanics"),24,bodyH-195,cosmosW-48,44,()=>SelectTab(3)).GetComponent<UnityEngine.UI.Image>();
+            if(S.form>0)formActionImage=Button(cosmos,"FormActions",T("actions."+B.forms[S.form].id),24,bodyH-195,cosmosW-48,44,()=>SelectTab(3)).GetComponent<UnityEngine.UI.Image>();
             else Label(cosmos,"Hint",T("hint."+B.forms[S.form].id),24,bodyH-182,cosmosW-48,35,12,Palette.Muted,TextAlignmentOptions.Center);
             BuildEvolution(cosmos,bodyH-143,cosmosW);
             for(int i=0;i<6;i++){numberPool.Add(Label(cosmos,"MatterFeedback"+i,"",0,0,160,40,23,Palette.Accent,TextAlignmentOptions.Center));numberAt[i]=-10;}
@@ -107,8 +121,9 @@ namespace LightLimit
             pulse.gameObject.AddComponent<PulseTarget>().root=root;
             Caption(pulse).rectTransform.sizeDelta=new Vector2(pulseWidth-16,32);
             pulseValue=Label(pulse.transform,"PulseValue","",8,35,pulseWidth-16,22,12,Palette.Void,TextAlignmentOptions.Center);
+            Caption(pulse).fontStyle=FontStyles.Bold;Caption(pulse).characterSpacing=3;
             float navX=wide?cosmosW+16:16,navW=wide?panelWidth:w-32;
-            for(int i=0;i<3;i++){int index=i;var b=Button(safe,"Tab"+i,T(i==0?"tab.cosmos":i==1?"tab.upgrades":"tab.atlas"),navX+navW*i/3,h-55,navW/3-4,44,()=>SelectTab(index));if(i==tab)b.GetComponent<UnityEngine.UI.Image>().color=Palette.Line;}
+            for(int i=0;i<3;i++){int index=i;var b=Button(safe,"Tab"+i,T(i==0?"tab.cosmos":i==1?"tab.upgrades":"tab.atlas"),navX+navW*i/3,h-55,navW/3-4,44,()=>SelectTab(index));if(i==tab){b.GetComponent<UnityEngine.UI.Image>().color=Palette.Line;Box(b.transform,"Selected",12,38,navW/3-28,2,Palette.Accent);}}
             if(wide)Label(safe,"Footnote",T("footer"),24,h-42,cosmosW-48,20,11,Palette.Muted);
             toast=Label(safe,"Toast","",24,top+80,cosmosW-48,28,12,Palette.Accent,TextAlignmentOptions.Center);toastUntil=0;
             lastForm=S.form;lastJournal=S.journal.Count;Refresh();
@@ -165,8 +180,10 @@ namespace LightLimit
         void BuildPurchase(RectTransform c,string id,string nameKey,int unlock,int cap,ref float y)
         {
             float inner=panelWidth-40;var card=Box(c,"Purchase_"+id,20,y,inner,174,Palette.Raised).rectTransform;
-            Label(card,"Name",T(nameKey),14,12,inner-28,27,17);
-            var level=Label(card,"Level","",14,42,inner-28,20,10,Palette.Accent);
+            int symbol=id=="amplifier"?6:1+Array.FindIndex(B.generators,g=>g.id==id);
+            Illustration(card,"Instrument",symbol,12,8,55,55,1,true);
+            Label(card,"Name",T(nameKey),76,13,inner-90,26,17);
+            var level=Label(card,"Level","",77,42,inner-91,20,11,Palette.Accent);
             var gain=Label(card,"Gain","",14,66,inner-28,22,12,Palette.Muted);
             var milestone=Label(card,"Milestone","",14,91,inner-28,22,11,Palette.Muted);
             var buy=Button(card,"Buy","",14,120,inner-28,44,()=>root.Session.Buy(id,mode,GameRoot.Utc));
@@ -227,6 +244,17 @@ namespace LightLimit
             Label(c,"AtlasTitle",T("atlas.title"),20,y,inner,34,23);y+=44;
             Label(c,"AtlasSubtitle",T("atlas.subtitle"),20,y,inner,43,12,Palette.Muted);y+=58;
             Label(c,"Imprints",F("imprint.count",S.imprints,E.Permanent(S)),20,y,inner,40,12,Palette.Accent);y+=50;
+            for(int i=0;i<B.forms.Length;i++)
+            {
+                var f=B.forms[i];bool discovered=S.journal.Exists(j=>j.id==f.id);
+                var card=Box(c,"Atlas_"+f.id,20,y,inner,133,Palette.Raised).rectTransform;
+                Illustration(card,"Specimen",i==4?4:i,8,6,47,45,discovered?1:.55f);
+                if(i==2)Illustration(card,"Rings",5,6,20,49,15,.9f);
+                if(i==3)Illustration(card,"Companion",4,33,23,26,26,.9f);
+                Label(card,"Form",T(f.nameKey),59,14,inner-73,30,19);
+                Label(card,"Lore",discovered?T(f.descriptionKey):F("atlas.locked",N(f.earnedRequired)),14,51,inner-28,48,13,Palette.Muted);
+                Label(card,"Status",discovered?T(i==S.form?"atlas.current":"atlas.discovered"):"",14,106,inner-28,20,10,Palette.Form(i));y+=146;
+            }
             Label(c,"MemoryTitle",T("memory.title"),20,y,inner,30,18);y+=36;
             for(int i=0;i<B.memorySteps.Length;i++)
             {
@@ -234,15 +262,6 @@ namespace LightLimit
                 Label(c,"Memory"+i,F(built?"memory.complete":"memory.next",i+1,threshold,S.imprints),20,y,inner,31,12,built?Palette.Violet:Palette.Muted);y+=34;
             }
             Label(c,"MemoryExplanation",T("memory.description"),20,y,inner,55,12,Palette.Muted);y+=70;
-            for(int i=0;i<B.forms.Length;i++)
-            {
-                var f=B.forms[i];bool discovered=S.journal.Exists(j=>j.id==f.id);
-                var card=Box(c,"Atlas_"+f.id,20,y,inner,133,Palette.Raised).rectTransform;
-                Label(card,"Index",(i+1).ToString("00"),14,14,40,28,18,Palette.Form(i));
-                Label(card,"Form",T(f.nameKey),59,14,inner-73,30,19);
-                Label(card,"Lore",discovered?T(f.descriptionKey):F("atlas.locked",N(f.earnedRequired)),14,51,inner-28,48,13,Palette.Muted);
-                Label(card,"Status",discovered?T(i==S.form?"atlas.current":"atlas.discovered"):"",14,106,inner-28,20,10,Palette.Form(i));y+=146;
-            }
             Section(c,"atlas.journal",ref y);
             for(int i=S.journal.Count-1;i>=Math.Max(0,S.journal.Count-60);i--)
             {
@@ -256,7 +275,7 @@ namespace LightLimit
             if(lastForm!=S.form){Rebuild();return;}
             if(tab==2&&lastJournal!=S.journal.Count){lastJournal=S.journal.Count;BuildPanel();}
             wallet.text=N(S.wallet);rate.text=F("rate",N(E.Passive(S)));cycle.text=F("cycle",S.imprints+1,E.Permanent(S));
-            pulseValue.text=F("pulse.value",N(E.Tap(S)));formName.text=(S.form+1).ToString("00")+"  /  "+T(B.forms[S.form].nameKey);
+            pulseValue.text=F("pulse.value",N(E.Tap(S)));formName.text=T(B.forms[S.form].nameKey);
             int stage=Mathf.Min(3,Mathf.FloorToInt(graphic.FormationProgress*4));
             formation.text=F("formation.label",T("build."+B.forms[S.form].id+"."+stage));
             foreach(var u in updates)u();foreach(var u in panelUpdates)u();
@@ -282,7 +301,9 @@ namespace LightLimit
             CloseModal();modal=Node(safe,"Modal",0,0,w,h);Box(modal,"Dim",0,0,w,h,Palette.Alpha(Palette.Void,.94f),true);
             float width=Mathf.Min(w-32,470);height=Mathf.Min(height,h-32);var card=Box(modal,"Card",(w-width)*.5f,(h-height)*.5f,width,height,Palette.Panel,true).rectTransform;
             card.anchorMin=card.anchorMax=card.pivot=new Vector2(.5f,.5f);card.anchoredPosition=Vector2.zero;
-            Label(card,"ModalTitle",title,22,22,width-44,62,23);
+            Illustration(card,"Seal",0,width-77,10,55,55,.8f,true);
+            Label(card,"ModalTitle",title,22,22,width-111,62,23);
+            Box(card,"TitleRule",22,72,width-44,1,Palette.Line);
             if(!string.IsNullOrEmpty(message))Label(card,"ModalMessage",message,22,92,width-44,height-170,14,Palette.Muted);
             return card;
         }
@@ -335,8 +356,8 @@ namespace LightLimit
         {
             float cw=card.rect.width;Label(card,key,T(key),20,y,cw-40,24,13,Palette.Muted);
             var track=Box(card,key+"Slider",20,y+29,cw-40,44,Palette.Raised,true).rectTransform;var slider=track.gameObject.AddComponent<Slider>();
-            var fill=Box(track,"Fill",0,0,cw-40,44,Palette.Line);fill.rectTransform.anchorMin=Vector2.zero;fill.rectTransform.anchorMax=Vector2.one;fill.rectTransform.offsetMin=fill.rectTransform.offsetMax=Vector2.zero;slider.fillRect=fill.rectTransform;
-            var handle=Box(track,"Handle",0,0,20,0,Palette.Accent,true);handle.rectTransform.pivot=new Vector2(.5f,.5f);handle.rectTransform.anchoredPosition=Vector2.zero;slider.handleRect=handle.rectTransform;slider.targetGraphic=handle;
+            var fill=Box(track,"Fill",0,0,cw-40,44,Palette.Line);fill.rectTransform.anchorMin=Vector2.zero;fill.rectTransform.anchorMax=Vector2.one;fill.rectTransform.offsetMin=fill.rectTransform.offsetMax=Vector2.zero;fill.rectTransform.offsetMin=new Vector2(0,18);fill.rectTransform.offsetMax=new Vector2(0,-18);slider.fillRect=fill.rectTransform;
+            var handle=Box(track,"Handle",0,0,20,0,Palette.Accent,true);handle.rectTransform.pivot=new Vector2(.5f,.5f);handle.rectTransform.anchoredPosition=Vector2.zero;handle.rectTransform.offsetMin=new Vector2(-7,11);handle.rectTransform.offsetMax=new Vector2(7,-11);slider.handleRect=handle.rectTransform;slider.targetGraphic=handle;
             slider.minValue=0;slider.maxValue=1;slider.value=music?S.settings.musicVolume:S.settings.soundVolume;
             slider.onValueChanged.AddListener(v=>root.Session.Command(s=>{if(music)s.settings.musicVolume=v;else s.settings.soundVolume=v;return true;},GameRoot.Utc));
         }
