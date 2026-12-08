@@ -24,7 +24,11 @@ namespace LightLimit
             Screen.orientation=tablet?ScreenOrientation.AutoRotation:ScreenOrientation.Portrait;
             #endif
             Application.runInBackground=true;
-            Session=new GameSession(balance,new SaveStore(Application.persistentDataPath,balance));
+            string directory=Application.persistentDataPath;
+            #if UNITY_EDITOR
+            directory=System.IO.Path.Combine(directory,"Editor");
+            #endif
+            Session=new GameSession(balance,new SaveStore(directory,balance));
             var kind=Session.Load(Utc);
             var es=FindFirstObjectByType<EventSystem>();
             if(es==null)es=new GameObject("EventSystem",typeof(EventSystem),typeof(InputSystemUIInputModule)).GetComponent<EventSystem>();

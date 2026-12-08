@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace LightLimit
 {
-    public sealed class GameUI : MonoBehaviour
+    public sealed partial class GameUI : MonoBehaviour
     {
         GameRoot root; Localization text; Canvas canvas; RectTransform safe,body,panel,cosmos,modal,banner;
         CosmosGraphic graphic; TMP_Text wallet,rate,cycle,pulseValue,formName,toast,formation;
@@ -24,6 +24,7 @@ namespace LightLimit
             var go=new GameObject("GameCanvas",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=Camera.main;canvas.planeDistance=10;
             canvas.additionalShaderChannels=AdditionalCanvasShaderChannels.TexCoord1|AdditionalCanvasShaderChannels.Normal|AdditionalCanvasShaderChannels.Tangent;
+            if (Screen.width > Screen.height * 1.18f) tab = 1;
             initialized=true;Rebuild();
         }
         void Update()
@@ -75,6 +76,8 @@ namespace LightLimit
         string T(string key)=>text[key];string F(string key,params object[] args)=>text.F(key,args);static string N(double n)=>Localization.N(n);
         void Rebuild()
         {
+            bool reopenScope = HasModal && modal.name == "Telescope";
+            if(reopenScope) CloseModal();
             bool hadModal=HasModal; // Modal is reparented while rebuilding the responsive shell.
             if(hadModal)modal.SetParent(canvas.transform,false);
             if(safe!=null)Destroy(safe.gameObject);
@@ -94,25 +97,54 @@ namespace LightLimit
             wallet=Label(safe,"MatterValue","",wide?366:20,wide?12:86,wide?300:w-44,55,wide?32:42);
             rate=Label(safe,"Income","",wide?260:23,wide?45:140,wide?400:w-46,24,14,Palette.Accent);
             cycle=Label(safe,"Cycle","",wide?w*.49f:23,wide?27:167,wide?w*.38f:w-46,20,11,Palette.Muted,wide?TextAlignmentOptions.TopRight:TextAlignmentOptions.TopLeft);
-            float top=wide?90:199;bodyH=h-top-135;body=Node(safe,"Main",0,top,w,bodyH);
+            bool compact = !wide && tab != 0;
+            if (compact)
+            {
+                Place(wallet.rectTransform,20,85,w*.50f,39);
+                wallet.fontSize=28;
+                Place(rate.rectTransform,w*.51f,69,w*.49f-15,37);
+                rate.fontSize=12;
+                Place(cycle.rectTransform,w*.51f,102,w*.49f-15,28);
+            }
+            float top=wide?90:compact?135:199;bodyH=h-top-135;body=Node(safe,"Main",0,top,w,bodyH);
             cosmosW=wide?w-panelWidth-16:w;
             cosmos=Node(body,"Cosmos",0,0,cosmosW,bodyH);
             Box(cosmos,"ObservationField",12,0,cosmosW-24,bodyH-149,Palette.Hex("#202232"));
             var art=Node(cosmos,"LivingObject",12,39,cosmosW-24,bodyH-224);art.pivot=new Vector2(.5f,.5f);art.anchoredPosition=new Vector2(cosmosW*.5f,-(39+(bodyH-224)*.5f));
             graphic=art.gameObject.AddComponent<CosmosGraphic>();graphic.session=root.Session;graphic.config=root.visuals;
+            AddUniverseLayer(art);
+            float stationWidth = Mathf.Min(cosmosW * .34f, 230);
+            StationDiagram(art, art.rect.width - stationWidth - 8, 3, stationWidth, false);
             // Only the central object area accepts object pulses; controls never raycast through.
             float targetSize=Mathf.Min(cosmosW*.7f,(bodyH-218)*.8f);
             var target=Box(cosmos,"ObjectInput",(cosmosW-targetSize)*.5f,32+(bodyH-218-targetSize)*.5f,targetSize,targetSize,Palette.Alpha(Palette.Void,0),true);
             target.gameObject.AddComponent<PulseTarget>().root=root;
-            formName=Label(cosmos,"FormName","",24,10,cosmosW-48,36,26);
+            formName=Label(cosmos,"FormName","",24,10,cosmosW-146,38,wide?26:21);
+            Button(cosmos,"TelescopeButton",T("scope.open"),cosmosW-105,4,89,36,ShowTelescope);
             formation=Label(cosmos,"FormationStage","",25,45,cosmosW-50,36,13,Palette.Accent);
             formActionImage=null;
-            if(S.form>0)formActionImage=Button(cosmos,"FormActions",T("actions."+B.forms[S.form].id),24,bodyH-195,cosmosW-48,44,()=>SelectTab(3)).GetComponent<UnityEngine.UI.Image>();
-            else Label(cosmos,"Hint",T("hint."+B.forms[S.form].id),24,bodyH-182,cosmosW-48,35,12,Palette.Muted,TextAlignmentOptions.Center);
+            if(S.form>0)formActionImage=Button(cosmos,"FormActions",S.form>=5?T("world.open"):T("actions."+B.forms[S.form].id),24,bodyH-195,cosmosW-48,44,()=>SelectTab(S.form>=5?6:3)).GetComponent<UnityEngine.UI.Image>();
+            else
+            {
+                var first=Button(cosmos,"FirstMilestone","",24,bodyH-195,cosmosW-48,44,()=>
+                {
+                    if(S.Level("collector")==0)root.Session.Buy("collector",BuyMode.One,GameRoot.Utc);
+                    else if(S.seed>0 && S.Accretion<1)OpenScope(S.seed-1);
+                    else {selectedWorld=S.seed>0?S.seed-1:0;SelectTab(6);}
+                });
+                updates.Add(()=>
+                {
+                    bool needsCollector=S.Level("collector")==0;
+                    first.interactable=!needsCollector || E.Quote(S,"collector",BuyMode.One).allowed;
+                    Caption(first).text=needsCollector?F("first.collector",N(B.generators[0].firstPrice)):
+                        S.seed>0?T(S.Accretion>=1?"world.settle":"first.observe"):
+                        S.HasWorld(0)?T("world.open"):F("first.seed",N(B.worlds[0].seedPrice));
+                });
+            }
             BuildEvolution(cosmos,bodyH-143,cosmosW);
             for(int i=0;i<6;i++){numberPool.Add(Label(cosmos,"MatterFeedback"+i,"",0,0,160,40,23,Palette.Accent,TextAlignmentOptions.Center));numberAt[i]=-10;}
             panel=Node(body,"DetailPanel",wide?cosmosW+16:0,0,panelWidth,bodyH);
-            if(wide&&tab==0)tab=1;
+            numberLast = -10;
             BuildPanel();
             float pulseWidth=wide?Mathf.Min(cosmosW-48,440):w-48;float px=wide?(cosmosW-pulseWidth)*.5f:24;
             var pulse=Button(safe,"Pulse",T("pulse"),px,h-126,pulseWidth,61,()=>root.Pulse(),true);
@@ -123,10 +155,23 @@ namespace LightLimit
             pulseValue=Label(pulse.transform,"PulseValue","",8,35,pulseWidth-16,22,12,Palette.Void,TextAlignmentOptions.Center);
             Caption(pulse).fontStyle=FontStyles.Bold;Caption(pulse).characterSpacing=3;
             float navX=wide?cosmosW+16:16,navW=wide?panelWidth:w-32;
-            for(int i=0;i<3;i++){int index=i;var b=Button(safe,"Tab"+i,T(i==0?"tab.cosmos":i==1?"tab.upgrades":"tab.atlas"),navX+navW*i/3,h-55,navW/3-4,44,()=>SelectTab(index));if(i==tab){b.GetComponent<UnityEngine.UI.Image>().color=Palette.Line;Box(b.transform,"Selected",12,38,navW/3-28,2,Palette.Accent);}}
-            if(wide)Label(safe,"Footnote",T("footer"),24,h-42,cosmosW-48,20,11,Palette.Muted);
+            int[] pages = { 0, 1, 6, 4, 2 };
+            string[] titles = { "tab.cosmos", "tab.growth", "world.tab", "ship.tab", "tab.atlas" };
+            for (int i = 0; i < pages.Length; i++)
+            {
+                int index = pages[i];
+                float cell = navW / pages.Length;
+                var b = Button(safe, "Tab" + index, T(titles[i]), navX + cell * i, h - 55, cell - 3, 44, () => SelectTab(index));
+                Caption(b).fontSize = 13;
+                if (index == tab || index == 0 && tab == 3 || index == 4 && tab == 5)
+                {
+                    b.GetComponent<UnityEngine.UI.Image>().color = Palette.Line;
+                    Box(b.transform, "Selected", 8, 38, cell - 19, 2, Palette.Accent);
+                }
+            }
             toast=Label(safe,"Toast","",24,top+80,cosmosW-48,28,12,Palette.Accent,TextAlignmentOptions.Center);toastUntil=0;
             lastForm=S.form;lastJournal=S.journal.Count;Refresh();
+            if(reopenScope) OpenScope(scopeWorld);
             if(hadModal)
             {
                 modal.SetParent(safe,false);Place(modal,0,0,w,h);
@@ -142,11 +187,37 @@ namespace LightLimit
             var next=Label(p,"EvolutionNext","",24,y+12,width-48,24,13,Palette.Accent);
             var conditions=Label(p,"EvolutionConditions","",24,y+37,width-48,37,11,Palette.Muted);
             var barBg=Box(p,"EvolutionProgress",24,y+80,width-48,3,Palette.Line);var bar=Box(barBg.transform,"Fill",0,0,0,3,Palette.Accent);
-            int expected=S.form;var evolve=Button(p,"Evolve","",24,y+90,width-48,44,()=>root.Session.Evolve(expected,GameRoot.Utc));
+            int expected=S.form;var evolve=Button(p,"Evolve","",24,y+90,width-48,44,()=>{ if(expected==B.forms.Length-1) ConfirmImprint(); else root.Session.Evolve(expected,GameRoot.Utc); });
+            UnityEngine.UI.Button restart = null;
+            if(expected >= 4 && expected+1 < B.forms.Length)
+            {
+                float available = width-48;
+                Place(evolve.GetComponent<RectTransform>(),24,y+90,available*.62f-4,44);
+                Place(Caption(evolve).rectTransform,5,0,available*.62f-14,44);
+                Caption(evolve).fontSize=12;
+                restart=Button(p,"CycleChoice",T("imprint.short"),24+available*.62f,y+90,available*.38f,44,ConfirmImprint);
+            }
             updates.Add(()=>
             {
-                if(S.form+1<B.forms.Length){var f=B.forms[S.form+1];next.text=F("evolution.next",T(f.nameKey));conditions.text=F("evolution.earned",N(S.earned),N(f.earnedRequired))+"\n"+F("evolution.wallet",N(S.wallet),N(f.price));Caption(evolve).text=root.Session.Evolution.CanEvolve(S)?F("evolve",T(f.nameKey)):T("evolve.wait");evolve.interactable=root.Session.Evolution.CanEvolve(S);bar.rectTransform.sizeDelta=new Vector2((width-48)*Mathf.Clamp01((float)(S.earned/f.earnedRequired)),3);}
-                else{next.text=T("evolution.final");conditions.text=F("imprint.progress",N(S.earned),N(B.imprintRequired));bar.rectTransform.sizeDelta=new Vector2((width-48)*Mathf.Clamp01((float)(S.earned/B.imprintRequired)),3);Caption(evolve).text=T("imprint");evolve.interactable=root.Session.Evolution.CanImprint(S);evolve.onClick.RemoveAllListeners();evolve.onClick.AddListener(ConfirmImprint);}
+                if(restart!=null) restart.interactable=root.Session.Evolution.CanImprint(S);
+                if (S.form+1<B.forms.Length)
+                {
+                    var f=B.forms[S.form+1];
+                    int worlds=B.requiredWorlds[S.form+1];
+                    next.text=F("evolution.next",T(f.nameKey));
+                    conditions.text=F("evolution.earned",N(S.earned),N(f.earnedRequired))+"\n"+F("evolution.wallet",N(S.wallet),N(f.price));
+                    if(worlds>0) conditions.text+="   ·   "+F("world.count",S.WorldCount,worlds);
+                    bool can=root.Session.Evolution.CanEvolve(S);
+                    Caption(evolve).text=can?F("evolve",T(f.nameKey)):S.WorldCount<worlds?T("world.collect"):T("evolve.wait");
+                    evolve.interactable=can;
+                    bar.rectTransform.sizeDelta=new Vector2((width-48)*Mathf.Clamp01((float)(S.earned/f.earnedRequired)),3);
+                }
+                else
+                {
+                    next.text=T("group.horizon"); conditions.text=F("evolution.earned",N(S.earned),N(B.finalMass));
+                    bar.rectTransform.sizeDelta=new Vector2((width-48)*Mathf.Clamp01((float)(S.earned/B.finalMass)),3);
+                    Caption(evolve).text=T("imprint");evolve.interactable=root.Session.Evolution.CanImprint(S);
+                }
             });
         }
         RectTransform ScrollPanel(out RectTransform content)
@@ -164,7 +235,7 @@ namespace LightLimit
             panel.gameObject.SetActive(wide||tab!=0);cosmos.gameObject.SetActive(wide||tab==0);
             if(!wide&&tab==0)return;
             ScrollPanel(out var c);float y=22;
-            if(tab==2)BuildAtlas(c,ref y);else if(tab==0||tab==3)BuildMechanics(c,ref y);else BuildShop(c,ref y);
+            if(tab==6)BuildWorlds(c,ref y);else if(tab==5)BuildSurvey(c,ref y);else if(tab==4)BuildShipyard(c,ref y);else if(tab==2)BuildAtlas(c,ref y);else if(tab==0||tab==3)BuildMechanics(c,ref y);else BuildShop(c,ref y);
             c.sizeDelta=new Vector2(panelWidth,Mathf.Max(bodyH,y+24));
         }
         void BuildShop(RectTransform c,ref float y)
@@ -173,8 +244,9 @@ namespace LightLimit
             Label(c,"ShopTitle",T("shop.title"),20,y,inner,32,22);y+=40;
             Label(c,"ShopSubtitle",T("shop.subtitle"),20,y,inner,38,12,Palette.Muted);y+=48;
             for(int i=0;i<3;i++){var m=(BuyMode)i;var b=Button(c,"BuyMode"+i,T(i==0?"buy.one":i==1?"buy.ten":"buy.max"),20+i*inner/3,y,inner/3-5,44,()=>{mode=m;BuildPanel();Refresh();});if(mode==m)b.GetComponent<UnityEngine.UI.Image>().color=Palette.Line;}y+=60;
-            foreach(var g in B.generators)BuildPurchase(c,g.id,g.nameKey,g.unlockForm,B.generatorCap,ref y);
+            foreach(var g in B.generators)if(g.unlockForm<=S.form)BuildPurchase(c,g.id,g.nameKey,g.unlockForm,B.generatorCap,ref y);
             BuildPurchase(c,"amplifier","generator.amplifier",0,B.amplifierCap,ref y);
+            foreach(var g in B.generators)if(g.unlockForm>S.form)BuildPurchase(c,g.id,g.nameKey,g.unlockForm,B.generatorCap,ref y);
             BuildMechanics(c,ref y);
         }
         void BuildPurchase(RectTransform c,string id,string nameKey,int unlock,int cap,ref float y)
@@ -190,9 +262,9 @@ namespace LightLimit
             panelUpdates.Add(()=>
             {
                 int l=id=="amplifier"?S.amplifier:S.Level(id);level.text=F("level",l,cap);var q=E.Quote(S,id,mode);
-                gain.text=F(id=="amplifier"?"gain.tap":"gain.passive",N(q.gain));
-                int next=l<B.milestoneOne?B.milestoneOne:l<B.milestoneTwo?B.milestoneTwo:0;
-                milestone.text=id=="amplifier"?T("amplifier.info"):next>0?F("milestone",next,E.Milestone(next)):T("milestone.done");
+                gain.text=l==cap?F(id=="amplifier"?"gain.fullTap":"gain.fullRate",N(id=="amplifier"?E.Tap(S):E.GeneratorIncome(S,Array.Find(B.generators,g=>g.id==id)))):q.reason=="locked"?F("shop.base",N(Array.Find(B.generators,g=>g.id==id).rate)):F(id=="amplifier"?"gain.tap":"gain.passive",N(q.gain));
+                int next=E.NextMilestone(l);
+                milestone.text=id=="amplifier"?T("amplifier.info"):next>0?F("milestone",next,E.Milestone(next)):F("milestone.done",E.Milestone(l));
                 string title=q.allowed?F("buy",q.count,N(q.price)):q.reason=="locked"?F("reason.locked",T(B.forms[unlock].nameKey)):q.reason=="funds"?F("reason.funds",N(q.price)):T("reason."+q.reason);
                 Caption(buy).text=title;buy.interactable=q.allowed;
             });y+=188;
@@ -210,7 +282,12 @@ namespace LightLimit
             {
                 int orbit=i;var b=Button(c,"Orbit"+i,T(i==0?"orbit.near":"orbit.outer"),20,y,inner,44,()=>root.Session.SetOrbit(orbit,GameRoot.Utc));y+=49;
                 var preview=Label(c,"OrbitPreview"+i,"",20,y,inner,38,11,Palette.Muted);y+=43;
-                panelUpdates.Add(()=>{var n=S.Copy();n.orbit=orbit;var drone=Array.Find(B.generators,g=>g.id=="drone");preview.text=F("orbit.preview",N(E.GeneratorIncome(S,drone)),N(E.GeneratorIncome(n,drone)),N(E.Tap(S)),N(E.Tap(n)));b.GetComponent<UnityEngine.UI.Image>().color=S.orbit==orbit?Palette.Line:Palette.Raised;});
+                var drone = Array.Find(B.generators, g => g.id == "drone");
+                panelUpdates.Add(() =>
+                {
+                    preview.text = F("orbit.preview", N(E.GeneratorIncome(S,drone)), N(E.GeneratorIncome(S,drone,orbit:orbit)), N(E.Tap(S)), N(E.Tap(S,orbit)));
+                    b.GetComponent<UnityEngine.UI.Image>().color = S.orbit == orbit ? Palette.Line : Palette.Raised;
+                });
             }
             if(S.form<2){Label(c,"ProjectsLocked",F("reason.locked",T("form.ring")),20,y,inner,40,13,Palette.Muted);y+=50;return;}
             Section(c,"projects.title",ref y);
@@ -232,7 +309,7 @@ namespace LightLimit
             Section(c,"charge.title",ref y);
             var charge=Label(c,"ChargeValue","",20,y,inner,28,16,Palette.Violet);y+=34;
             var discharge=Button(c,"Discharge","",20,y,inner,54,()=>root.Session.Discharge(GameRoot.Utc),true);y+=70;
-            panelUpdates.Add(()=>{charge.text=F("charge.value",N(S.charge),B.chargeMax);discharge.interactable=S.charge>=B.chargeMax;Caption(discharge).text=discharge.interactable?F("discharge",N(E.Passive(S)*B.dischargeSeconds)):T("discharge.wait");});
+            panelUpdates.Add(()=>{charge.text=F("charge.value",N(S.charge),B.chargeMax);discharge.interactable=S.charge>=B.chargeMax;Caption(discharge).text=discharge.interactable?F("discharge",N(E.DischargeYield(S))):T("discharge.wait");});
             Section(c,"imprint.title",ref y);
             var progress=Label(c,"ImprintProgress","",20,y,inner,38,13,Palette.Muted);y+=42;
             var imprint=Button(c,"Imprint",T("imprint"),20,y,inner,54,ConfirmImprint,true);y+=66;
@@ -248,7 +325,8 @@ namespace LightLimit
             {
                 var f=B.forms[i];bool discovered=S.journal.Exists(j=>j.id==f.id);
                 var card=Box(c,"Atlas_"+f.id,20,y,inner,133,Palette.Raised).rectTransform;
-                Illustration(card,"Specimen",i==4?4:i,8,6,47,45,discovered?1:.55f);
+                if(i>=5) CosmicThumbnail(card,i<7?i-5:i<9?6:7,8,5,50,48,discovered?1:.4f);
+                else Illustration(card,"Specimen",i,8,6,47,45,discovered?1:.55f);
                 if(i==2)Illustration(card,"Rings",5,6,20,49,15,.9f);
                 if(i==3)Illustration(card,"Companion",4,33,23,26,26,.9f);
                 Label(card,"Form",T(f.nameKey),59,14,inner-73,30,19);
@@ -284,18 +362,25 @@ namespace LightLimit
         {
             graphic.Pulse();int i;
             if(Time.unscaledTime-numberLast<.35f){i=(numberIndex+5)%6;numberAmount[i]+=amount;numberAt[i]=Time.unscaledTime;}
-            else{i=numberIndex++%6;numberAmount[i]=amount;numberAt[i]=Time.unscaledTime;}
-            numberLast=Time.unscaledTime;numberPool[i].text="+"+N(numberAmount[i]);
+            else{i=numberIndex++%6;numberAmount[i]=amount;numberAt[i]=Time.unscaledTime;numberLast=Time.unscaledTime;}
+            numberPool[i].text="+"+N(numberAmount[i]);
         }
         public void OnEvolved(int form)
         {
-            graphic.Evolve();toast.text=T("hint."+B.forms[form].id);toastUntil=Time.unscaledTime+6;
+            graphic.Evolve();
+            foreach(var skyLayer in graphic.GetComponentsInChildren<UniverseGraphic>(true))skyLayer.BeginAssembly();
+            toast.text=T("hint."+B.forms[form].id);toastUntil=Time.unscaledTime+6;
             if(S.settings.reducedEffects)return;
             banner=Node(safe,"EvolutionMoment",cosmosW-124,wide?278:300,100,44);
             Button(banner,"Skip",T("skip"),0,0,100,44,()=>{graphic.SkipEvolution();Destroy(banner.gameObject);banner=null;});bannerUntil=Time.unscaledTime+root.visuals.evolutionSeconds;
         }
-        public void OnBuilt(string id){graphic.Burst();}
-        public void OnDischarged(){graphic.Burst();OnPulse(E.Passive(S)*B.dischargeSeconds);}
+        public void OnBuilt(string id)
+        {
+            graphic.Burst();
+            if (id == "station" || id == "world") root.Audio.Milestone();
+            if (id == "world") { toast.text=T("world.settled"); toastUntil=Time.unscaledTime+4; }
+        }
+        public void OnDischarged(){graphic.Burst();OnPulse(E.DischargeYield(S));}
         RectTransform OpenModal(string title,string message,float height=360)
         {
             CloseModal();modal=Node(safe,"Modal",0,0,w,h);Box(modal,"Dim",0,0,w,h,Palette.Alpha(Palette.Void,.94f),true);
@@ -308,7 +393,7 @@ namespace LightLimit
             return card;
         }
         void CloseModal(){if(modal!=null){Destroy(modal.gameObject);modal=null;}EventSystem.current?.SetSelectedGameObject(null);}
-        public void Back(){if(HasModal)CloseModal();else if(banner!=null){Destroy(banner.gameObject);banner=null;}else if(tab!=0)SelectTab(0);}
+        public void Back(){if(HasModal)CloseModal();else if(banner!=null){Destroy(banner.gameObject);banner=null;}else if(tab!=0)SelectTab(tab==5?4:0);}
         void ConfirmImprint()
         {
             int expected=S.imprints;var card=OpenModal(T("imprint.title"),F("imprint.confirm",1+B.imprintBonus*(S.imprints+1)),440);float cw=card.rect.width;

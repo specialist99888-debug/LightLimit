@@ -51,7 +51,7 @@ namespace LightLimit.Editor
             var game=new GameObject("LightLimit").AddComponent<GameRoot>();game.balance=balance;game.visuals=visuals;game.font=font;game.russian=AssetDatabase.LoadAssetAtPath<TextAsset>(data+"Russian.txt");
             const string scenePath="Assets/LightLimit/Scenes/Main.unity";
             EditorSceneManager.SaveScene(scene,scenePath);EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scenePath,true)};
-            UnityEditor.PlayerSettings.companyName="LightLimit";UnityEditor.PlayerSettings.productName="Предел света";UnityEditor.PlayerSettings.bundleVersion="0.2.0";UnityEditor.PlayerSettings.Android.bundleVersionCode=2;
+            UnityEditor.PlayerSettings.companyName="LightLimit";UnityEditor.PlayerSettings.productName="Предел света";UnityEditor.PlayerSettings.bundleVersion="0.6.0";UnityEditor.PlayerSettings.Android.bundleVersionCode=6;
             UnityEditor.PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.lightlimit.game");
             UnityEditor.PlayerSettings.defaultScreenWidth=1280;UnityEditor.PlayerSettings.defaultScreenHeight=720;UnityEditor.PlayerSettings.resizableWindow=true;UnityEditor.PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
             UnityEditor.PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;UnityEditor.PlayerSettings.allowedAutorotateToPortrait=true;UnityEditor.PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;UnityEditor.PlayerSettings.allowedAutorotateToLandscapeLeft=true;UnityEditor.PlayerSettings.allowedAutorotateToLandscapeRight=true;
@@ -63,9 +63,9 @@ namespace LightLimit.Editor
             QualitySettings.vSyncCount=0;AssetDatabase.SaveAssets();
         }
         [MenuItem("LightLimit/Build Windows x64")]
-        public static void BuildWindows()=>Build(BuildTarget.StandaloneWindows64,"Builds/Windows-Observatory/LightLimit.exe");
+        public static void BuildWindows()=>Build(BuildTarget.StandaloneWindows64,"Builds/Windows-Observations/LightLimit.exe");
         [MenuItem("LightLimit/Build Android APK")]
-        public static void BuildAndroid(){EditorUserBuildSettings.buildAppBundle=false;Build(BuildTarget.Android,"Builds/Android/LightLimit-Observatory.apk");}
+        public static void BuildAndroid(){EditorUserBuildSettings.buildAppBundle=false;Build(BuildTarget.Android,"Builds/Android/LightLimit-Observations.apk");}
         static void Build(BuildTarget target,string output)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(output));

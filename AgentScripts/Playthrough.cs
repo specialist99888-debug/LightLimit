@@ -19,7 +19,10 @@ public static class Playthrough
         var game=new GameSession(root.balance,new SaveStore(directory,root.balance));game.Load(GameRoot.Utc);game.Resume(GameRoot.Utc);
         typeof(GameRoot).GetProperty("Session").GetSetMethod(true).Invoke(root,new object[]{game});
         game.Changed+=()=>{root.ApplySettings();root.UI.Refresh();};game.Pulsed+=a=>{root.UI.OnPulse(a);root.Audio.Tap();};game.Evolved+=f=>{root.UI.OnEvolved(f);root.Audio.Milestone();};game.Discharged+=root.UI.OnDischarged;
-        root.UI.Back();root.UI.Refresh();start=Time.realtimeSinceStartupAsDouble;nextPulse=start;nextBuy=start+6;nextLog=start+30;lastForm=0;finished=false;
+        game.Built += root.UI.OnBuilt;
+        root.UI.Back();
+        typeof(GameUI).GetMethod("Rebuild",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(root.UI,null);
+        start=Time.realtimeSinceStartupAsDouble;nextPulse=start;nextBuy=start+6;nextLog=start+30;lastForm=0;finished=false;
         File.WriteAllText(log,"Real-time automated playthrough, clean isolated profile. No currency grants, no time scaling, 4 pulses/s, purchases every 6 s.\n");
         EditorApplication.update+=Tick;return directory;
     }
@@ -57,6 +60,6 @@ public static class Playthrough
             Write("COMPLETE imprint="+game.State.imprints+" freshForm="+game.State.form+" wallet="+game.State.wallet);
             EditorApplication.update-=Tick;finished=true;
         }
-        if(now-start>1200){Write("TIMEOUT");EditorApplication.update-=Tick;finished=true;}
+        if(now-start>5400){Write("TIMEOUT");EditorApplication.update-=Tick;finished=true;}
     }
 }

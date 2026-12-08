@@ -17,7 +17,7 @@ namespace LightLimit
         public event Action<int> Evolved;
         public event Action Discharged;
         public event Action<string> Built;
-        double lastPulse = -100, autosave; GameState pendingResume;
+        double lastPulse = -100, autosave, investmentClock; GameState pendingResume;
         public bool Ready { get; private set; }
         public GameSession(BalanceConfig b, SaveStore store)
         { Balance = b; this.store = store; Economy = new Economy(b); Evolution = new Evolution(b); }
@@ -88,7 +88,16 @@ namespace LightLimit
                 Save((long)utc); Changed?.Invoke();
             }
             else Economy.Credit(State, Economy.Passive(State) * seconds);
-            if (State.form == Balance.forms.Length - 1) State.charge = Math.Min(Balance.chargeMax, State.charge + seconds * Balance.chargePerSecond);
+            if (State.form >= 4) State.charge = Math.Min(Balance.chargeMax, State.charge + seconds * Balance.chargePerSecond);
+            if (Ready && State.autoOrbit && State.HasWorld(2) && State.Accretion >= 1)
+                SettleWorld(State.seed-1,(long)utc);
+            if (Ready && State.autoDischarge && State.HasWorld(3) && State.charge >= Balance.chargeMax)
+                Discharge((long)utc);
+            if (Ready && State.autoInvest && State.form>=7)
+            {
+                investmentClock+=seconds;
+                if(investmentClock>=30){investmentClock=0;InvestSurplus((long)utc);}
+            }
             autosave += seconds;
             if (autosave >= Balance.autosaveSeconds) { autosave = 0; Save((long)utc); }
         }
@@ -97,7 +106,7 @@ namespace LightLimit
             if (!Ready || monotonic - lastPulse + 1e-8 < 1 / Balance.maxPulsesPerSecond) return false;
             lastPulse = monotonic;
             double amount = Economy.Tap(State); Economy.Credit(State, amount);
-            if (State.form == Balance.forms.Length - 1) State.charge = Math.Min(Balance.chargeMax, State.charge + Balance.chargePerTap);
+            if (State.form >= 4) State.charge = Math.Min(Balance.chargeMax, State.charge + Balance.chargePerTap);
             Pulsed?.Invoke(amount); return true;
         }
         public bool Buy(string id, BuyMode mode, long utc)
@@ -118,10 +127,82 @@ namespace LightLimit
             if (s.form < 2 || p == null || !string.IsNullOrEmpty(s.activeProject) || s.completedProjects.Contains(id) || s.wallet < p.price) return false;
             s.wallet -= p.price; s.activeProject = id; s.projectEndUtc = Math.Max(utc, s.lastUtc) + p.seconds; return true;
         }, (long)utc);
+        public string ModuleRequirement(GameState state, int branch, int stage)
+        {
+            if (branch < 0 || branch >= 3 || stage < 0 || stage >= 3 || state.Modules(branch) != stage) return "ship.complete";
+            if (branch > 0 && state.habitat < 3) return "ship.needHub";
+            int index = branch * 3 + stage;
+            if (state.imprints < Balance.moduleImprints[index]) return "ship.needImprints";
+            if (state.form < Balance.moduleForms[index]) return "ship.needForm";
+            return state.wallet < Balance.modulePrices[index] ? "ship.needMatter" : "";
+        }
+        public bool InstallModule(int branch, int expectedStage, long utc)
+        {
+            if (!Command(s =>
+            {
+                if (ModuleRequirement(s, branch, expectedStage) != "") return false;
+                s.wallet -= Balance.modulePrices[branch * 3 + expectedStage];
+                if (branch == 0) s.habitat++;
+                else if (branch == 1) s.solar++;
+                else s.dock++;
+                return true;
+            }, utc)) return false;
+            Built?.Invoke("station");
+            return true;
+        }
+        public bool SeedWorld(int index,long utc) => Command(s =>
+        {
+            if(index < 0 || index >= Balance.worlds.Length || s.seed != 0 || s.HasWorld(index)) return false;
+            var world=Balance.worlds[index];
+            if(s.form < world.form || s.wallet < world.seedPrice) return false;
+            s.wallet -= world.seedPrice;
+            s.seed=index+1; s.seedStart=s.earned; s.seedMass=world.mass;
+            return true;
+        },utc);
+        public bool SettleWorld(int index,long utc)
+        {
+            if (!Command(s =>
+            {
+                if(index < 0 || s.seed != index+1 || s.Accretion < 1) return false;
+                s.worldMask |= 1 << index;
+                s.seed=0; s.seedMass=0; s.seedStart=0;
+                return true;
+            },utc)) return false;
+            Built?.Invoke("world");
+            return true;
+        }
+        public bool InvestSurplus(long utc)
+        {
+            if (!Ready || State.form<7 || !State.autoInvest) return false;
+            double reserve=State.form+1<Balance.forms.Length?Balance.forms[State.form+1].price:0;
+            double budget=(State.wallet-reserve)*.2;
+            if (budget<=0) return false;
+            string best=null;double bestYield=0;
+            foreach(var g in Balance.generators)
+            {
+                var quote=Economy.Quote(State,g.id,BuyMode.One);
+                if(!quote.allowed || quote.price>budget || quote.gain/quote.price<=bestYield)continue;
+                best=g.id;bestYield=quote.gain/quote.price;
+            }
+            return best!=null && Buy(best,BuyMode.One,utc);
+        }
+        public bool DispatchSurvey(int route, long utc) => Command(s =>
+        {
+            if (s.dock != 3 || route != s.discoveries || route >= Balance.surveySeconds.Length || s.surveyArrivalUtc != 0) return false;
+            s.surveyArrivalUtc = Math.Max(utc, s.lastUtc) + Balance.surveySeconds[route];
+            return true;
+        }, utc);
+        public bool ReceiveSurvey(int route, long utc) => Command(s =>
+        {
+            if (route != s.discoveries || s.surveyArrivalUtc == 0 || Math.Max(utc, s.lastUtc) < s.surveyArrivalUtc) return false;
+            s.discoveries++;
+            s.surveyArrivalUtc = 0;
+            return true;
+        }, utc);
         public bool Discharge(long utc)
         {
-            if (!Command(s => { if (s.form != Balance.forms.Length - 1 || s.charge < Balance.chargeMax) return false;
-                Economy.Credit(s, Economy.Passive(s) * Balance.dischargeSeconds); s.charge = 0; return true; }, utc)) return false;
+            if (!Command(s => { if (s.form < 4 || s.charge < Balance.chargeMax) return false;
+                Economy.Credit(s, Economy.DischargeYield(s)); s.charge = 0; return true; }, utc)) return false;
             Discharged?.Invoke(); return true;
         }
         public bool Imprint(int expectedImprints, long utc)

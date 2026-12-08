@@ -15,7 +15,8 @@ namespace LightLimit
         public OfflineResult Apply(GameState s, long now)
         {
             if (now < s.lastUtc) return new OfflineResult(0, 0, 0, false, true);
-            double elapsed = now - s.lastUtc, seconds = Math.Min(elapsed, b.offlineHours * 3600);
+            double hours = b.offlineHours + (s.dock == 3 ? b.dockHours : 0) + (s.HasWorld(4) ? 4 : 0) + (s.discoveries >= 5 ? 2 : 0);
+            double elapsed = now - s.lastUtc, seconds = Math.Min(elapsed, hours * 3600);
             bool active = !string.IsNullOrEmpty(s.activeProject);
             double split = active ? Math.Max(0, Math.Min(seconds, s.projectEndUtc - s.lastUtc)) : seconds;
             double reward = b.offlineEfficiency * (split * s.snapshot.passive + (seconds - split) * s.snapshot.afterProject);

@@ -22,6 +22,16 @@ namespace LightLimit
     [Serializable] public sealed class GameState
     {
         public int version = 1, form, amplifier, imprints, orbit, channel = 1;
+        public int habitat, solar, dock, discoveries;
+        public long surveyArrivalUtc;
+        // A seed is one-based. Profiles written before worlds existed deserialize as an empty system.
+        public int worldMask, seed;
+        public double seedStart, seedMass;
+        public bool autoOrbit, autoDischarge, autoInvest;
+        public bool HasWorld(int index) => (worldMask & (1 << index)) != 0;
+        public int WorldCount { get { int count=0; for(int bits=worldMask;bits>0;bits>>=1) count+=bits&1; return count; } }
+        public double Accretion => seed == 0 ? 0 : Math.Min(1,Math.Max(0,(earned-seedStart)/seedMass));
+        public int Modules(int branch) => branch == 0 ? habitat : branch == 1 ? solar : dock;
         public double wallet, earned, charge;
         public long lastUtc;
         public string activeProject = "";
@@ -49,6 +59,14 @@ namespace LightLimit
             if (s == null || s.version != 1 || s.form < 0 || s.form >= b.forms.Length ||
                 s.amplifier < 0 || s.amplifier > b.amplifierCap || s.imprints < 0 || s.imprints > 1000000 ||
                 s.orbit < 0 || s.orbit > 1 || s.channel < 0 || s.channel > 2 || s.lastUtc <= 0 ||
+                s.worldMask < 0 || s.worldMask >= (1 << b.worlds.Length) || s.seed < 0 || s.seed > b.worlds.Length ||
+                !Finite(s.seedStart) || !Finite(s.seedMass) || s.seedStart < 0 || s.seedMass < 0 ||
+                (s.seed > 0 && (s.seedMass == 0 || s.seedStart > s.earned || s.HasWorld(s.seed-1))) ||
+                s.habitat < 0 || s.habitat > 3 || s.solar < 0 || s.solar > 3 || s.dock < 0 || s.dock > 3 ||
+                ((s.solar > 0 || s.dock > 0) && s.habitat != 3) ||
+                s.discoveries < 0 || s.discoveries > b.surveySeconds.Length || s.surveyArrivalUtc < 0 ||
+                ((s.surveyArrivalUtc > 0 || s.discoveries > 0) && s.dock != 3) ||
+                (s.discoveries == b.surveySeconds.Length && s.surveyArrivalUtc > 0) ||
                 !Finite(s.wallet) || !Finite(s.earned) || s.wallet < 0 || s.earned < s.wallet ||
                 !Finite(s.charge) || s.charge < 0 || s.charge > b.chargeMax ||
                 !Finite(s.projectEndUtc) || s.projectEndUtc < 0 || s.settings == null || s.snapshot == null ||
