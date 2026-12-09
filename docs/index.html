@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><meta name="description" content="Скачать «Предел света» для Windows и Android. Соберите планету из пыли и постройте обсерваторию вместе с друзьями.">
+<title>Предел света — скачать игру</title>
+<style>
+*{box-sizing:border-box}html{background:#090d18;color:#f6eee3;color-scheme:dark;font:16px/1.5 "Segoe UI",Arial,sans-serif}body{margin:0}main{max-width:970px;margin:6vh auto;padding:0 24px}article{overflow:hidden;background:#151b29;border:1px solid #384052;border-radius:20px;box-shadow:0 22px 80px #02040a99}.sky{display:block;width:100%;height:clamp(170px,25vw,244px);object-fit:cover}.body{padding:clamp(24px,5vw,50px)}h1{font-size:clamp(40px,7vw,72px);line-height:1.04;letter-spacing:-.05em;margin:0 0 18px;font-weight:650}p{max-width:61ch;margin:0 0 20px;color:#c5ccda}.version{font-size:.875rem;letter-spacing:.07em;color:#e4ba83;margin:0 0 9px}.downloads{display:flex;flex-wrap:wrap;gap:12px;margin:25px 0 20px}.download{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#293243;color:#f6eee3;border:1px solid #515e73;border-radius:9px;padding:13px 22px;font-weight:600}.download:first-child{background:#f2c689;color:#241a0e;border-color:#f2c689}.download:hover{filter:brightness(1.13)}a:focus-visible{outline:3px solid #79dded;outline-offset:4px}small{color:#a7b3c5}.links{display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid #364051;padding-top:20px;margin-top:24px}.links a{color:#e2c99e;text-underline-offset:3px} @media(max-width:520px){main{margin:0;padding:0}article{border:0;border-radius:0;min-height:100svh}.downloads{flex-direction:column}.body{padding:25px 21px}}
+</style></head>
+<body><main><article><img class="sky" src="comet.jpg" alt="Комета с двумя хвостами из архива обсерватории"><div class="body">
+<p class="version">0.7.0 · Версия для тестирования</p><h1>Предел света</h1>
+<p>Притягивайте пыль к ядру, пока на нём не появится кора. Разгоняйте генераторы сериями импульсов, выращивайте миры и собирайте обсерваторию вместе с кланом.</p>
+<div class="downloads" id="downloads"><a class="download" id="windows" href="https://github.com/specialist99888-debug/LightLimit/releases/download/v0.7.0/LightLimit-Windows-x64.exe">Скачать для Windows · EXE</a><a class="download" id="android" href="https://github.com/specialist99888-debug/LightLimit/releases/download/v0.7.0/LightLimit-Android-arm64.apk">Скачать для Android · APK</a></div>
+<small>Windows x64 или Android 8 и новее с ARM64. Одиночная игра работает без интернета.</small>
+<nav class="links" aria-label="Материалы для тестирования"><a href="https://github.com/specialist99888-debug/LightLimit/releases/tag/v0.7.0">Все файлы версии</a><a href="https://github.com/specialist99888-debug/LightLimit/blob/main/Server/README.md">Как играть с друзьями</a><a href="https://github.com/specialist99888-debug/LightLimit/issues">Сообщить об ошибке</a></nav>
+</div></article></main><script>
+const platform=navigator.userAgent+" "+(navigator.userAgentData?.platform || "");
+if (/android/i.test(platform)) document.getElementById("downloads").prepend(document.getElementById("android"));
+</script></body></html>

@@ -56,6 +56,34 @@ namespace LightLimit.Tests
             }
             Assert.That(game.DispatchSurvey(7,now),Is.False);
         }
+        [Test] public void PulseSeriesDoublesOnlyLiveProductionAndExpiresMidStep()
+        {
+            var game=new GameSession(b,new SaveStore(dir,b));game.Load(100000);
+            game.State.generators[0].level=10;
+            for(int i=0;i<GameSession.BurstPulses;i++)game.Pulse(i*.25);
+            double normal=e.Passive(game.State),previous=game.State.wallet;
+            Assert.That(game.CurrentIncome,Is.EqualTo(2*normal));
+            Assert.That(e.Snapshot(game.State).passive,Is.EqualTo(normal));
+            game.Advance(15,100015);
+            Assert.That(game.State.wallet-previous,Is.EqualTo(normal*27).Within(.00001));
+            Assert.That(game.BurstLeft,Is.Zero);
+            Assert.That(game.RecoveryLeft,Is.EqualTo(15));
+            game.Pulse(16);Assert.That(game.Streak,Is.Zero);
+            game.Advance(15,100030);game.Pulse(32);game.Pulse(34);
+            Assert.That(game.Streak,Is.EqualTo(1));
+        }
+        [Test] public void ResonatorTuningSurvivesImprintsAndOldProfilesStartAtBaseDuration()
+        {
+            var game=new GameSession(b,new SaveStore(dir,b));game.Load(100000);
+            Assert.That(game.BurstSeconds,Is.EqualTo(12));
+            game.State.tunedSeries=29;game.State.generators[0].level=1;
+            for(int i=0;i<8;i++)game.Pulse(i*.25);
+            Assert.That(game.BurstLeft,Is.EqualTo(14));
+            game.State.form=4;Economy.Credit(game.State,b.imprintRequired);
+            Assert.That(game.Imprint(0,100001),Is.True);
+            Assert.That(game.State.tunedSeries,Is.EqualTo(30));
+            Assert.That(game.BurstLeft,Is.Zero);
+        }
         [Test] public void EvolutionKeepsGeneratorsAndUsesOnlyCurrentForm()
         {Funds(100000);s.generators[0].level=10;var evolution=new Evolution(b);Assert.That(evolution.Evolve(s,0,100001),Is.True);Assert.That(evolution.Evolve(s,0,100001),Is.False);Assert.That(s.Level("collector"),Is.EqualTo(10));Assert.That(e.Passive(s),Is.EqualTo(18));Assert.That(s.earned,Is.EqualTo(100000));Assert.That(evolution.Evolve(s,1,100002),Is.True);Assert.That(e.Passive(s),Is.EqualTo(36));}
         [Test] public void BothEvolutionRequirementsAreNecessary()

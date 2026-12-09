@@ -92,6 +92,25 @@ namespace LightLimit
             for(int i=0;i<config.stars;i++)
             { var pos=new Vector2((R(i*3)-.5f)*w,(R(i*3+1)-.5f)*h); Disc(pos,.4f+R(i*3+2)*1.1f,Palette.Alpha(Palette.Muted,.16f+.33f*R(i+66)+.06f*Mathf.Sin(t*.4f+i)),6); }
 
+            if(session!=null && session.BurstLeft>0)
+            {
+                float strength=Mathf.Min(1,(float)session.BurstLeft)*(.72f+.14f*Mathf.Sin(t*2));
+                int streams=reduced?2:4+session.ResonatorRank;
+                for(int lane=0;lane<streams;lane++)
+                {
+                    float direction=lane%2==0?1:-1;
+                    Vector2 previous=Vector2.zero;
+                    for(int j=0;j<=32;j++)
+                    {
+                        float f=j/32f;
+                        float x=(f-.5f)*w*.95f;
+                        float y=direction*h*(.34f+.055f*Mathf.Sin(f*5.2f+t*.48f+lane*.4f)+lane*.008f);
+                        Vector2 next=new Vector2(x,y);
+                        if(j>0)Line(previous,next,scale*(.007f+.002f*lane),Palette.Alpha(lane%2==0?Palette.Violet:Palette.Accent,strength*.46f*Mathf.Sin(f*Mathf.PI)));
+                        previous=next;
+                    }
+                }
+            }
             float unfold=Mathf.Clamp01((clock-burst)/1.6f); float zoom=1f+.05f*Mathf.Sin(unfold*Mathf.PI); scale*=zoom;
             int memory=0;if(s!=null)foreach(int step in session.Balance.memorySteps)if(s.imprints>=step)memory++;
             for(int i=0;i<memory;i++)

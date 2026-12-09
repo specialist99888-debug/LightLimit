@@ -22,7 +22,7 @@ namespace LightLimit
     [Serializable] public sealed class GameState
     {
         public int version = 1, form, amplifier, imprints, orbit, channel = 1;
-        public int habitat, solar, dock, discoveries;
+        public int habitat, solar, dock, discoveries, tunedSeries;
         public long surveyArrivalUtc;
         // A seed is one-based. Profiles written before worlds existed deserialize as an empty system.
         public int worldMask, seed;
@@ -57,7 +57,7 @@ namespace LightLimit
         public static bool Valid(GameState s, BalanceConfig b)
         {
             if (s == null || s.version != 1 || s.form < 0 || s.form >= b.forms.Length ||
-                s.amplifier < 0 || s.amplifier > b.amplifierCap || s.imprints < 0 || s.imprints > 1000000 ||
+                s.tunedSeries < 0 || s.tunedSeries > 120 || s.amplifier < 0 || s.amplifier > b.amplifierCap || s.imprints < 0 || s.imprints > 1000000 ||
                 s.orbit < 0 || s.orbit > 1 || s.channel < 0 || s.channel > 2 || s.lastUtc <= 0 ||
                 s.worldMask < 0 || s.worldMask >= (1 << b.worlds.Length) || s.seed < 0 || s.seed > b.worlds.Length ||
                 !Finite(s.seedStart) || !Finite(s.seedMass) || s.seedStart < 0 || s.seedMass < 0 ||

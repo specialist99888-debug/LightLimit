@@ -14,3 +14,7 @@ Artifacts/
 
 .utmp/
 .vsconfig
+
+Server/data/
+__pycache__/
+*.sqlite*

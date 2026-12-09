@@ -18,6 +18,19 @@ namespace LightLimit
         public event Action Discharged;
         public event Action<string> Built;
         double lastPulse = -100, autosave, investmentClock; GameState pendingResume;
+        public const int BurstPulses = 8;
+        public const double BurstDuration = 12, RecoveryDuration = 18;
+        public int ResonatorRank => State.tunedSeries>=120?3:State.tunedSeries>=30?2:State.tunedSeries>=5?1:0;
+        public int NextTuning => ResonatorRank==0?5:ResonatorRank==1?30:120;
+        public double BurstSeconds => BurstDuration+(ResonatorRank==3?4:ResonatorRank);
+        public int Streak { get; private set; }
+        public double BurstLeft { get; private set; }
+        public double RecoveryLeft { get; private set; }
+        public double CurrentIncome => Economy.Passive(State) * (BurstLeft > 0 ? 2 : 1);
+        public void EndPulseSeries()
+        {
+            Streak=0;BurstLeft=0;RecoveryLeft=0;lastPulse=-100;
+        }
         public bool Ready { get; private set; }
         public GameSession(BalanceConfig b, SaveStore store)
         { Balance = b; this.store = store; Economy = new Economy(b); Evolution = new Evolution(b); }
@@ -46,7 +59,7 @@ namespace LightLimit
         {
             var n = GameState.Fresh(Balance, utc);
             if (!Persist(n, utc)) return false;
-            State = n; pendingResume = null; Ready = true; Changed?.Invoke(); return true;
+            EndPulseSeries(); State = n; pendingResume = null; Ready = true; Changed?.Invoke(); return true;
         }
         bool Persist(GameState n, long utc)
         {
@@ -79,15 +92,20 @@ namespace LightLimit
         public void Advance(double seconds, double utc)
         {
             if (!Ready || seconds <= 0 || !StateValidation.Finite(seconds)) return;
+            double boosted=Math.Min(seconds,BurstLeft);
+            BurstLeft=Math.Max(0,BurstLeft-seconds);
+            RecoveryLeft=Math.Max(0,RecoveryLeft-(seconds-boosted));
+            if (Streak > 0 && secondsSincePulse + seconds > .75) Streak=0;
+            secondsSincePulse+=seconds;
             if (!string.IsNullOrEmpty(State.activeProject) && utc >= State.projectEndUtc)
             {
                 double before = Math.Max(0, Math.Min(seconds, State.projectEndUtc - (utc - seconds)));
-                Economy.Credit(State, Economy.Passive(State) * before);
+                Economy.Credit(State, Economy.Passive(State) * (before+Math.Min(before,boosted)));
                 Offline.Complete(State);
-                Economy.Credit(State, Economy.Passive(State) * (seconds - before));
+                Economy.Credit(State, Economy.Passive(State) * (seconds-before+Math.Max(0,boosted-before)));
                 Save((long)utc); Changed?.Invoke();
             }
-            else Economy.Credit(State, Economy.Passive(State) * seconds);
+            else Economy.Credit(State, Economy.Passive(State) * (seconds+boosted));
             if (State.form >= 4) State.charge = Math.Min(Balance.chargeMax, State.charge + seconds * Balance.chargePerSecond);
             if (Ready && State.autoOrbit && State.HasWorld(2) && State.Accretion >= 1)
                 SettleWorld(State.seed-1,(long)utc);
@@ -101,9 +119,20 @@ namespace LightLimit
             autosave += seconds;
             if (autosave >= Balance.autosaveSeconds) { autosave = 0; Save((long)utc); }
         }
+        double secondsSincePulse;
         public bool Pulse(double monotonic)
         {
             if (!Ready || monotonic - lastPulse + 1e-8 < 1 / Balance.maxPulsesPerSecond) return false;
+            if (Economy.Passive(State)>0 && BurstLeft<=0 && RecoveryLeft<=0)
+            {
+                Streak=monotonic-lastPulse<=.75 ? Streak+1 : 1;
+                if(Streak>=BurstPulses)
+                {
+                    Streak=0;State.tunedSeries=Math.Min(120,State.tunedSeries+1);
+                    BurstLeft=BurstSeconds;RecoveryLeft=RecoveryDuration;
+                }
+            }
+            secondsSincePulse=0;
             lastPulse = monotonic;
             double amount = Economy.Tap(State); Economy.Credit(State, amount);
             if (State.form >= 4) State.charge = Math.Min(Balance.chargeMax, State.charge + Balance.chargePerTap);
@@ -210,7 +239,7 @@ namespace LightLimit
             if (!Ready) return false;
             var n = Evolution.Imprint(State.Copy(), expectedImprints, utc);
             if (n == null || !Persist(n, utc)) return false;
-            State = n; lastPulse = -100; Changed?.Invoke(); Evolved?.Invoke(0); return true;
+            State = n; EndPulseSeries(); Changed?.Invoke(); Evolved?.Invoke(0); return true;
         }
     }
 }

@@ -66,7 +66,7 @@ namespace LightLimit
         void OnApplicationPause(bool value)
         {
             if(Session==null)return;
-            if(value&&!paused){Session.Save(Utc);paused=true;}
+            if(value&&!paused){Session.Save(Utc);Session.EndPulseSeries();paused=true;}
             else if(!value&&paused){paused=false;ShowOffline(Session.Resume(Utc));}
         }
         void OnApplicationQuit(){if(Session!=null&&!paused)Session.Save(Utc);}

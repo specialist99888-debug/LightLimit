@@ -122,7 +122,7 @@ namespace LightLimit
             if (s.imprints != expectedImprints || !CanImprint(s)) return null;
             var n = GameState.Fresh(b, Math.Max(utc, s.lastUtc));
             n.imprints = s.imprints + 1; n.settings = s.settings; n.journal = s.journal;
-            n.habitat = s.habitat; n.solar = s.solar; n.dock = s.dock;
+            n.tunedSeries = s.tunedSeries; n.habitat = s.habitat; n.solar = s.solar; n.dock = s.dock;
             n.discoveries = s.discoveries; n.surveyArrivalUtc = s.surveyArrivalUtc;
             n.worldMask=s.worldMask; n.autoOrbit=s.autoOrbit; n.autoDischarge=s.autoDischarge; n.autoInvest=s.autoInvest;
             n.journal.Add(new JournalEntry { id = "imprint", cycle = n.imprints, utc = utc });

@@ -30,6 +30,7 @@ namespace LightLimit
         void Update()
         {
             if(!initialized)return;
+            if(tab==7 && radio)radio.Poll();
             if(screenW!=Screen.width||screenH!=Screen.height||safeRect!=Screen.safeArea)Rebuild();
             if(toast!=null)toast.gameObject.SetActive(Time.unscaledTime<toastUntil);
             if(formActionImage!=null)formActionImage.color=Time.unscaledTime<toastUntil?Color.Lerp(Palette.Line,Palette.Accent,.3f):Palette.Raised;
@@ -91,12 +92,13 @@ namespace LightLimit
             Box(safe,"Background",0,0,w,h,Palette.Void);
             Illustration(safe,"BrandSeal",0,15,7,43,43,1,true);
             Label(safe,"Brand",T("title"),64,20,w-182,24,14,Palette.Accent).characterSpacing=5;
+            Button(safe,"Comms",T("radio.tab"),wide?w-211:w-192,8,wide?90:72,44,()=>SelectTab(7));
             Button(safe,"Settings",T("settings"),w-116,8,100,44,ShowSettings);
             Box(safe,"HeaderRule",18,wide?77:57,w-36,1,Palette.Line);
             Label(safe,"MatterLabel",T("matter"),wide?260:23,wide?20:70,wide?108:w-46,20,11,Palette.Muted).characterSpacing=5;
             wallet=Label(safe,"MatterValue","",wide?366:20,wide?12:86,wide?300:w-44,55,wide?32:42);
             rate=Label(safe,"Income","",wide?260:23,wide?45:140,wide?400:w-46,24,14,Palette.Accent);
-            cycle=Label(safe,"Cycle","",wide?w*.49f:23,wide?27:167,wide?w*.38f:w-46,20,11,Palette.Muted,wide?TextAlignmentOptions.TopRight:TextAlignmentOptions.TopLeft);
+            cycle=Label(safe,"Cycle","",wide?w*.49f:23,wide?27:167,wide?w*.51f-222:w-46,20,11,Palette.Muted,wide?TextAlignmentOptions.TopRight:TextAlignmentOptions.TopLeft);
             bool compact = !wide && tab != 0;
             if (compact)
             {
@@ -235,13 +237,18 @@ namespace LightLimit
             panel.gameObject.SetActive(wide||tab!=0);cosmos.gameObject.SetActive(wide||tab==0);
             if(!wide&&tab==0)return;
             ScrollPanel(out var c);float y=22;
-            if(tab==6)BuildWorlds(c,ref y);else if(tab==5)BuildSurvey(c,ref y);else if(tab==4)BuildShipyard(c,ref y);else if(tab==2)BuildAtlas(c,ref y);else if(tab==0||tab==3)BuildMechanics(c,ref y);else BuildShop(c,ref y);
+            if(tab==7)BuildRadio(c,ref y);else if(tab==6)BuildWorlds(c,ref y);else if(tab==5)BuildSurvey(c,ref y);else if(tab==4)BuildShipyard(c,ref y);else if(tab==2)BuildAtlas(c,ref y);else if(tab==0||tab==3)BuildMechanics(c,ref y);else BuildShop(c,ref y);
             c.sizeDelta=new Vector2(panelWidth,Mathf.Max(bodyH,y+24));
         }
         void BuildShop(RectTransform c,ref float y)
         {
             float inner=panelWidth-40;
             Label(c,"ShopTitle",T("shop.title"),20,y,inner,32,22);y+=40;
+            var tuning=Label(c,"Resonator","",20,y,inner,42,13,Palette.Accent);y+=46;
+            panelUpdates.Add(()=>{
+                var g=root.Session;
+                tuning.text=g.ResonatorRank==3?F("pulse.tuned",g.BurstSeconds):F("pulse.tuning",S.tunedSeries,g.NextTuning,g.BurstSeconds);
+            });
             Label(c,"ShopSubtitle",T("shop.subtitle"),20,y,inner,38,12,Palette.Muted);y+=48;
             for(int i=0;i<3;i++){var m=(BuyMode)i;var b=Button(c,"BuyMode"+i,T(i==0?"buy.one":i==1?"buy.ten":"buy.max"),20+i*inner/3,y,inner/3-5,44,()=>{mode=m;BuildPanel();Refresh();});if(mode==m)b.GetComponent<UnityEngine.UI.Image>().color=Palette.Line;}y+=60;
             foreach(var g in B.generators)if(g.unlockForm<=S.form)BuildPurchase(c,g.id,g.nameKey,g.unlockForm,B.generatorCap,ref y);
@@ -320,6 +327,7 @@ namespace LightLimit
             float inner=panelWidth-40;
             Label(c,"AtlasTitle",T("atlas.title"),20,y,inner,34,23);y+=44;
             Label(c,"AtlasSubtitle",T("atlas.subtitle"),20,y,inner,43,12,Palette.Muted);y+=58;
+            BuildExposureAlbum(c,inner,ref y);
             Label(c,"Imprints",F("imprint.count",S.imprints,E.Permanent(S)),20,y,inner,40,12,Palette.Accent);y+=50;
             for(int i=0;i<B.forms.Length;i++)
             {
@@ -352,8 +360,11 @@ namespace LightLimit
             if(!initialized)return;
             if(lastForm!=S.form){Rebuild();return;}
             if(tab==2&&lastJournal!=S.journal.Count){lastJournal=S.journal.Count;BuildPanel();}
-            wallet.text=N(S.wallet);rate.text=F("rate",N(E.Passive(S)));cycle.text=F("cycle",S.imprints+1,E.Permanent(S));
-            pulseValue.text=F("pulse.value",N(E.Tap(S)));formName.text=T(B.forms[S.form].nameKey);
+            wallet.text=N(S.wallet);rate.text=F("rate",N(root.Session.CurrentIncome));cycle.text=F("cycle",S.imprints+1,E.Permanent(S));
+            var session=root.Session;
+            pulseValue.text=session.BurstLeft>0?F("pulse.burst",Math.Ceiling(session.BurstLeft)):
+                session.RecoveryLeft>0?F("pulse.cool",Math.Ceiling(session.RecoveryLeft)):
+                E.Passive(S)>0?F("pulse.series",N(E.Tap(S)),session.Streak,GameSession.BurstPulses):F("pulse.value",N(E.Tap(S)));formName.text=T(B.forms[S.form].nameKey);
             int stage=Mathf.Min(3,Mathf.FloorToInt(graphic.FormationProgress*4));
             formation.text=F("formation.label",T("build."+B.forms[S.form].id+"."+stage));
             foreach(var u in updates)u();foreach(var u in panelUpdates)u();
